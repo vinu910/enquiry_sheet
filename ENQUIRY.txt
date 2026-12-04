@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enquiry System</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--p:#4a0e2e;--p2:#7a1f4d;--bg:#f6f3f5;--bd:#e4dce1;--mut:#7d6a74}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:#2a1a23}
+nav{background:var(--p);display:flex;flex-wrap:wrap;padding:0 16px;align-items:center}
+nav b{color:#fff;margin-right:16px}nav a{color:#e9d5e0;padding:14px;cursor:pointer;font-size:14px}
+nav a.on{background:var(--p2);color:#fff}
+main{max-width:1400px;margin:20px auto;padding:0 16px}.tab{display:none}.tab.on{display:block}
+.card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+input,select{width:100%;padding:8px;border:1px solid var(--bd);border-radius:6px;font:inherit}
+button{background:var(--p);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font:inherit}
+button.s{background:#fff;color:var(--p);border:1px solid var(--bd)}button.d{background:#fff;color:#c0392b;border:1px solid #efc4be}
+.msg{margin-top:10px;padding:9px;border-radius:6px;display:none}.ok{display:block;background:#e6f5ec;color:#1b7f4b}.err{display:block;background:#fbeae8;color:#c0392b}
+.tw{overflow:auto;max-height:65vh;border:1px solid var(--bd);border-radius:8px}
+.sc{display:flex;gap:8px;margin:4px 0 6px}.sc button{padding:5px 12px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}th,td{padding:7px 10px;border-bottom:1px solid var(--bd);white-space:nowrap;text-align:left}
+th{background:#f1eaee;position:sticky;top:0}.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px}.kpi small{color:var(--mut);display:block}.kpi b{font-size:24px;color:var(--p)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px}
+.modal{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;padding:16px}.modal.on{display:flex}
+.box{background:#fff;border-radius:10px;padding:18px;max-width:900px;width:100%;max-height:90vh;overflow:auto}
+/* pipeline */
+#pth th{background:var(--p);color:#fff}#pth tr.s th{background:#ecd3df;color:#2a1a23;top:48px;font-size:11px}
+td.pok{background:#e6f5ec}td.plate{background:#fcefd0}td.pbad{background:#fbeae8}
+.pill{background:#fff;border:1px solid var(--bd);border-radius:20px;padding:5px 12px;font-size:13px}
+button.a{padding:3px 9px;font-size:12px}button.x{background:none;border:0;color:#c0392b;padding:0 4px}
+</style></head><body>
+<nav><b>Enquiry System</b>
+<a data-t="form" class="on">New Enquiry</a><a data-t="rec">Records</a><a data-t="rep">Reports</a><a data-t="dash">Dashboard</a>
+<a data-t="pipe" data-s="New Client">New Client Sheet</a><a data-t="pipe" data-s="CRR">CRR Sheet</a><a data-t="pipe" data-s="NBD">NBD Out &amp; Incoming</a><a data-t="pipe" data-s="NBD CRR">NBD CRR</a></nav>
+<main>
+
+<div id="form" class="tab on"><h2>New Enquiry</h2>
+ <div class="card"><div class="grid" id="ff"></div><p><button id="save">Save Enquiry</button></p><div id="fmsg" class="msg"></div></div></div>
+
+<div id="rec" class="tab"><h2>Enquiry Records</h2>
+ <div class="bar"><div style="flex:1"><label>Search</label><input id="q"></div>
+ <div><label>Source</label><select id="src"></select></div>
+ <button class="s" id="reload">Refresh</button><button class="s" id="csv">Export CSV</button></div>
+ <p id="cnt" style="color:var(--mut)"></p><div id="rmsg" class="msg"></div>
+ <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div></div>
+
+<div id="rep" class="tab"><h2>Reports</h2>
+ <div class="card bar"><div><label>From</label><input type="date" id="from"></div><div><label>To</label><input type="date" id="to"></div>
+ <div><label>Group by</label><select id="grp">
+ <option value="Source">Source</option><option value="Industry">Industry</option><option value="Product Requirment">Product</option>
+ <option value="Lead Assigned To">Lead Assigned To</option><option value="Existing Client New Client">Existing / New</option>
+ <option value="Payment Terms">Payment Terms</option><option value="Company Name">Company</option>
+ <option value="_m">Month</option><option value="_d">Day</option></select></div>
+ <button id="run">Generate</button><button class="s" id="rcsv">Export CSV</button></div>
+ <p id="sum" style="color:var(--mut)"></p>
+ <div class="tw"><table><thead><tr><th>Group</th><th>Enquiries</th><th>%</th><th>Monthly Requirement</th></tr></thead><tbody id="rb"></tbody></table></div></div>
+
+<div id="dash" class="tab"><h2>Dashboard</h2>
+ <div class="kpis"><div class="kpi"><small>Total</small><b id="k1">-</b></div><div class="kpi"><small>This month</small><b id="k2">-</b></div>
+ <div class="kpi"><small>Last 7 days</small><b id="k3">-</b></div><div class="kpi"><small>Monthly requirement</small><b id="k4">-</b></div>
+ <div class="kpi"><small>Unassigned</small><b id="k5">-</b></div></div>
+ <div class="charts"><div class="card"><canvas id="c1"></canvas></div><div class="card"><canvas id="c2"></canvas></div>
+ <div class="card"><canvas id="c3"></canvas></div><div class="card"><canvas id="c4"></canvas></div>
+ <div class="card"><canvas id="c5"></canvas></div><div class="card"><canvas id="c6"></canvas></div></div></div>
+
+<div id="pipe" class="tab"><h2 id="ptitle"></h2>
+ <div class="bar"><div style="flex:1"><label>Search</label><input id="pq"></div>
+ <span class="pill" id="p1"></span><span class="pill" id="p2"></span><span class="pill" id="p3"></span>
+ <button class="s" id="prf">Refresh</button></div>
+ <div id="pmsg" class="msg"></div>
+ <div class="tw"><table><thead id="pth"></thead><tbody id="ptb"></tbody></table></div></div>
+</main>
+
+<div class="modal" id="modal"><div class="box"><h3 id="mt"></h3><div class="grid" id="mf"></div>
+<p><button id="upd">Update</button> <button class="s" id="cancel">Cancel</button></p><div id="mmsg" class="msg"></div></div></div>
+
+<script>
+const BASE="https://mjpykdnwgkxacpafkmct.supabase.co/rest/v1/";
+const URL_=BASE+"enquries", PURL=BASE+"sales_pipeline";
+const KEY="sb_publishable_aBpmJIhzUUMlxoTv8MKWuw_DFYgpL0N", PK="Enq No";
+const TYPE_KEY="Type of lead NBD Inco NBD Out NBD CRR CRR";
+const F=[
+ {k:"Name",l:"Name",r:1},{k:"Company Name",l:"Company Name"},{k:"Department",l:"Department"},
+ {k:"Mobile",l:"Mobile",n:1,r:1},{k:"Email",l:"Email",t:"email"},{k:"Product Requirment",l:"Product Requirement"},
+ {k:"Monthly Requirment",l:"Monthly Requirement",n:1},{k:"Industry",l:"Industry"},{k:"Payment Terms",l:"Payment Terms"},
+ {k:"Source",l:"Source",d:"Website"},
+ {k:"Existing Client New Client",l:"Existing / New Client",o:["","Existing Client","New Client"]},
+ {k:TYPE_KEY,l:"Type of Lead",o:["","NBD Incoming","NBD Outgoing","CRR","NBD CRR"]},
+ {k:"Lead Assigned To",l:"Lead Assigned To"}];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function call(url,m,q="",body,h={}){
+ const r=await fetch(url+q,{method:m,headers:{apikey:KEY,"Content-Type":"application/json",Prefer:"return=representation",...h},body:body?JSON.stringify(body):undefined});
+ const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){d=t}
+ if(!r.ok)throw new Error((d&&d.message)||t||r.statusText);return d}
+const sb=(m,q,b,h)=>call(URL_,m,q,b,h);
+// Enq No serial order: smallest first
+async function all(){let a=[],f=0;for(;;){const p=await sb("GET","?select=*&order=%22Enq%20No%22.asc",null,{Range:`${f}-${f+999}`});a=a.concat(p);if(p.length<1000)break;f+=1000}return a}
+
+const fld=(f,v)=>{const val=v==null?(f.d||""):v;const lab=`<label>${f.l}${f.r?" *":""}</label>`;
+ if(f.o){const opts=(!val||f.o.includes(val))?f.o:f.o.concat(val);
+  return `<div>${lab}<select data-k="${f.k}">${opts.map(o=>`<option ${o==val?"selected":""}>${o}</option>`).join("")}</select></div>`}
+ return `<div>${lab}<input data-k="${f.k}" type="${f.t||"text"}" value="${esc(val)}"></div>`};
+const read=root=>{const o={};root.querySelectorAll("[data-k]").forEach(e=>{const f=F.find(x=>x.k==e.dataset.k);let v=e.value.trim();
+ if(f.n){v=v.replace(/\D/g,"");v=v===""?null:Number(v)}else if(v==="")v=null;o[f.k]=v});return o};
+const pd=s=>{if(!s)return null;s=String(s);let m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);if(m)return new Date(+m[3],m[2]-1,+m[1]);
+ m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);const d=new Date(s);return isNaN(d)?null:d};
+const p2=n=>String(n).padStart(2,"0"),ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()),ym=d=>ymd(d).slice(0,7);
+const csvOf=(rows,cols)=>{const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';return[cols.map(q).join(",")].concat(rows.map(r=>cols.map(c=>q(r[c])).join(","))).join("\n")};
+const dl=(n,t)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download=n;a.click()};
+
+// left/right scroll buttons + mouse drag on every table
+document.querySelectorAll(".tw").forEach(w=>{
+ const b=document.createElement("div");b.className="sc";
+ b.innerHTML='<button class="s" data-d="-1">◀ Peeche</button><button class="s" data-d="1">Aage ▶</button>';
+ w.parentNode.insertBefore(b,w);
+ b.querySelectorAll("button").forEach(x=>x.onclick=()=>w.scrollBy({left:x.dataset.d*500,behavior:"smooth"}));
+ let down=false,sx=0,sl=0;
+ w.addEventListener("mousedown",e=>{if(e.target.closest("button,input,select"))return;down=true;sx=e.pageX;sl=w.scrollLeft});
+ window.addEventListener("mouseup",()=>down=false);
+ w.addEventListener("mousemove",e=>{if(!down)return;e.preventDefault();w.scrollLeft=sl-(e.pageX-sx)});
+});
+
+// tabs
+let psheet="New Client";
+document.querySelectorAll("nav a").forEach(a=>a.onclick=()=>{
+ document.querySelectorAll("nav a,.tab").forEach(e=>e.classList.remove("on"));a.classList.add("on");$(a.dataset.t).classList.add("on");
+ if(a.dataset.t=="rec")loadRec();if(a.dataset.t=="rep")loadRep();if(a.dataset.t=="dash")loadDash();
+ if(a.dataset.t=="pipe"){psheet=a.dataset.s;loadPipe()}});
+
+// form
+const drawForm=()=>$("ff").innerHTML=F.map(f=>fld(f,null)).join("");drawForm();
+$("save").onclick=async()=>{const m=$("fmsg");m.className="msg";const row=read($("ff"));
+ if(!row.Name||!row.Mobile){m.className="msg err";m.textContent="Name and Mobile are required";return}
+ try{const s=await sb("POST","",row);m.className="msg ok";
+  const c=row["Existing Client New Client"],t=row[TYPE_KEY]||"",go=[];
+  if(c=="New Client")go.push("New Client Sheet");
+  const tu=t.toUpperCase().trim();
+  if(tu=="CRR")go.push("CRR Sheet");
+  else if(tu=="NBD CRR")go.push("NBD CRR");
+  else if(tu.startsWith("NBD"))go.push("NBD Out & Incoming");
+  m.textContent="Saved to Supabase. Enquiry No: "+s[0][PK]+(go.length?" | Added to: "+go.join(", "):"");drawForm()}
+ catch(e){m.className="msg err";m.textContent="Save failed: "+e.message}};
+
+// records
+let rows=[],eid=null;const cols=[PK,"Date"].concat(F.map(f=>f.k));
+async function loadRec(){try{rows=await all()}catch(e){$("rmsg").className="msg err";$("rmsg").textContent=e.message;return}
+ const cur=$("src").value;$("src").innerHTML='<option value="">All</option>'+[...new Set(rows.map(r=>r.Source).filter(Boolean))].sort().map(s=>`<option>${esc(s)}</option>`).join("");$("src").value=cur;drawRec()}
+const filt=()=>{const q=$("q").value.toLowerCase(),s=$("src").value;return rows.filter(r=>(!s||r.Source==s)&&(!q||Object.values(r).join(" ").toLowerCase().includes(q)))};
+function drawRec(){const l=filt();$("cnt").textContent=l.length+" of "+rows.length+" records";
+ $("th").innerHTML="<tr><th>Actions</th>"+cols.map(c=>`<th>${esc(c.startsWith("Type of lead")?"Type of Lead":c)}</th>`).join("")+"</tr>";
+ $("tb").innerHTML=l.map(r=>`<tr><td><button class="s" onclick="ed(${r[PK]})">Edit</button> <button class="d" onclick="rm(${r[PK]})">Delete</button></td>`+cols.map(c=>`<td>${esc(r[c])}</td>`).join("")+"</tr>").join("")}
+window.ed=id=>{const r=rows.find(x=>x[PK]===id);eid=id;$("mt").textContent="Edit Enquiry #"+id;$("mf").innerHTML=F.map(f=>fld(f,r[f.k])).join("");$("mmsg").className="msg";$("modal").classList.add("on")};
+window.rm=async id=>{if(!confirm("Delete enquiry #"+id+"? (Pipeline entries will be removed too)"))return;try{await sb("DELETE","?%22Enq%20No%22=eq."+id);loadRec()}catch(e){$("rmsg").className="msg err";$("rmsg").textContent=e.message}};
+$("upd").onclick=async()=>{try{await sb("PATCH","?%22Enq%20No%22=eq."+eid,read($("mf")));$("modal").classList.remove("on");loadRec()}catch(e){$("mmsg").className="msg err";$("mmsg").textContent=e.message}};
+$("cancel").onclick=()=>$("modal").classList.remove("on");
+$("q").oninput=drawRec;$("src").onchange=drawRec;$("reload").onclick=loadRec;$("csv").onclick=()=>dl("enquiries.csv",csvOf(filt(),cols));
+
+// reports
+let data=[],out=[];
+async function loadRep(){try{data=await all();runRep()}catch(e){$("sum").textContent=e.message}}
+function runRep(){const f=$("from").value,t=$("to").value,g=$("grp").value;
+ const l=data.filter(r=>{if(!f&&!t)return true;const d=pd(r.Date);if(!d)return false;const s=ymd(d);return(!f||s>=f)&&(!t||s<=t)});
+ const m={};l.forEach(r=>{let k;const d=pd(r.Date);if(g=="_m")k=d?ym(d):"(no date)";else if(g=="_d")k=d?ymd(d):"(no date)";else k=r[g]||"(blank)";
+  (m[k]=m[k]||{n:0,q:0}).n++;m[k].q+=Number(r["Monthly Requirment"])||0});
+ out=Object.entries(m).sort((a,b)=>g[0]=="_"?a[0].localeCompare(b[0]):b[1].n-a[1].n).map(([k,v])=>({Group:k,Enquiries:v.n,Percent:(v.n/(l.length||1)*100).toFixed(1)+"%",Requirement:v.q}));
+ $("sum").textContent=l.length+" enquiries in selected period";
+ $("rb").innerHTML=out.map(r=>`<tr><td>${esc(r.Group)}</td><td>${r.Enquiries}</td><td>${r.Percent}</td><td>${r.Requirement.toLocaleString("en-IN")}</td></tr>`).join("")}
+$("run").onclick=runRep;$("grp").onchange=runRep;$("rcsv").onclick=()=>dl("report.csv",csvOf(out,["Group","Enquiries","Percent","Requirement"]));
+
+// dashboard
+const pal=["#4a0e2e","#7a1f4d","#b8527f","#d98cab","#2f6f8f","#5aa0b8","#e0a030","#6b8e23","#999","#c0392b"];let charts=[];
+const cnt=(r,k,n=8)=>{const m={};r.forEach(x=>{const v=x[k]||"(blank)";m[v]=(m[v]||0)+1});const e=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,n);return[e.map(x=>x[0]),e.map(x=>x[1])]};
+const ch=(id,type,t,[lb,dt])=>charts.push(new Chart($(id),{type,data:{labels:lb,datasets:[{data:dt,backgroundColor:type=="line"?"#4a0e2e":pal,borderColor:"#4a0e2e"}]},
+ options:{plugins:{title:{display:true,text:t},legend:{display:type=="doughnut"}},scales:type=="doughnut"?{}:{y:{beginAtZero:true,ticks:{precision:0}}}}}));
+async function loadDash(){let r;try{r=await all()}catch(e){alert(e.message);return}
+ charts.forEach(c=>c.destroy());charts=[];const now=new Date(),wk=new Date(now-7*864e5);
+ $("k1").textContent=r.length;$("k2").textContent=r.filter(x=>{const d=pd(x.Date);return d&&ym(d)==ym(now)}).length;
+ $("k3").textContent=r.filter(x=>{const d=pd(x.Date);return d&&d>=wk}).length;
+ $("k4").textContent=r.reduce((s,x)=>s+(Number(x["Monthly Requirment"])||0),0).toLocaleString("en-IN");
+ $("k5").textContent=r.filter(x=>!x["Lead Assigned To"]).length;
+ const mm={};r.forEach(x=>{const d=pd(x.Date);if(d)mm[ym(d)]=(mm[ym(d)]||0)+1});const mk=Object.keys(mm).sort().slice(-12);
+ ch("c1","line","Enquiries per month",[mk,mk.map(k=>mm[k])]);ch("c2","doughnut","By source",cnt(r,"Source"));
+ ch("c3","bar","By industry",cnt(r,"Industry"));ch("c4","bar","Lead assigned to",cnt(r,"Lead Assigned To"));
+ ch("c5","doughnut","Existing vs new client",cnt(r,"Existing Client New Client"));ch("c6","bar","Top products",cnt(r,"Product Requirment",10))}
+
+// pipeline sheets - Supabase table: sales_pipeline
+// CRR stage names are placeholders: change them here.
+const SHEETS={
+ "New Client":{title:"New Client / Existing Client",stages:[["First Meeting","Lata | 1 day"],["Technical Discussion","Gaurav Sir/Lata | 2 days"],["Proposal","Lata | 5 hr"],["Negotiation","Lata | 8 hr"],["Actual Closure","Lata | 5 days"]]},
+ "NBD":{title:"Sales FMS - NBD Out & Incoming",stages:[["First Meeting","2 days"],["Technical Discussion","2 days"],["Proposal","5 hr"],["Negotiation","8 hr"],["Actual Closure","5 days"]]},
+ "NBD CRR":{title:"NBD CRR",stages:[["First Meeting","2 days"],["Technical Discussion","2 days"],["Proposal","5 hr"],["Negotiation","8 hr"],["Actual Closure","5 days"]]},
+ "CRR":{title:"CRR Sheet",stages:[["Step 1","5 days"],["Step 2","2 days"],["Step 3","2 days"]]}};
+let prow=[];
+const pfmt=s=>s?new Date(s).toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Kolkata"}):"";
+const PE=(r,k)=>(r.enquries&&r.enquries[k])||"";
+async function loadPipe(){$("ptitle").textContent=SHEETS[psheet].title;
+ try{prow=await call(PURL,"GET","?select=*,enquries(*)&order=enq_no.asc");$("pmsg").className="msg"}
+ catch(e){$("pmsg").className="msg err";$("pmsg").textContent="Load failed: "+e.message;return}drawPipe()}
+function drawPipe(){
+ const cfg=SHEETS[psheet],n=cfg.stages.length,q=$("pq").value.toLowerCase(),now=Date.now();
+ $("pth").innerHTML="<tr>"+["Enq No","Date","Name","Company","Mobile","Product","Client","Type","Lead Assigned To"].map(h=>`<th rowspan=2>${h}</th>`).join("")
+  +cfg.stages.map(s=>`<th colspan=2>${s[0]}<br><small>${s[1]}</small></th>`).join("")+"</tr>"
+  +'<tr class="s">'+cfg.stages.map(()=>"<th>Pln</th><th>Act</th>").join("")+"</tr>";
+ const list=prow.filter(r=>r.sheet==psheet&&(!q||Object.values(r.enquries||{}).join(" ").toLowerCase().includes(q)));
+ let pend=0,delay=0,done=0;
+ const cell=(r,i)=>{const p=r["s"+i+"_plan"],a=r["s"+i+"_act"],can=i==1||r["s"+(i-1)+"_act"];
+  let cls="";if(a)cls=(p&&new Date(a)>new Date(p))?"plate":"pok";else if(p&&new Date(p)<now)cls="pbad";
+  const act=a?`${pfmt(a)} <button class="x" title="Clear" onclick="pclr(${r.enq_no},${i})">x</button>`:(can?`<button class="a" onclick="pdone(${r.enq_no},${i})">Done</button>`:"");
+  return `<td>${pfmt(p)}</td><td class="${cls}">${act}</td>`};
+ $("ptb").innerHTML=list.map(r=>{
+  if(r["s"+n+"_act"])done++;else{pend++;for(let i=1;i<=n;i++){if(!r["s"+i+"_act"]&&r["s"+i+"_plan"]&&new Date(r["s"+i+"_plan"])<now){delay++;break}}}
+  let c=`<td>${r.enq_no}</td><td>${esc(PE(r,"Date"))}</td><td>${esc(PE(r,"Name"))}</td><td>${esc(PE(r,"Company Name"))}</td><td>${esc(PE(r,"Mobile"))}</td><td>${esc(PE(r,"Product Requirment"))}</td><td>${esc(PE(r,"Existing Client New Client"))}</td><td>${esc(PE(r,TYPE_KEY))}</td><td>${esc(PE(r,"Lead Assigned To"))}</td>`;
+  for(let i=1;i<=n;i++)c+=cell(r,i);
+  return "<tr>"+c+"</tr>"}).join("");
+ $("p1").textContent="Total: "+list.length;$("p2").textContent="Pending: "+pend+" (Delayed: "+delay+")";$("p3").textContent="Completed: "+done}
+async function ppatch(id,o){try{await call(PURL,"PATCH",`?enq_no=eq.${id}&sheet=eq.${encodeURIComponent(psheet)}`,o);loadPipe()}
+ catch(e){$("pmsg").className="msg err";$("pmsg").textContent=e.message}}
+window.pdone=(id,i)=>{const o={};o["s"+i+"_act"]=new Date().toISOString();ppatch(id,o)};
+window.pclr=(id,i)=>{if(confirm("Clear this actual date?")){const o={};o["s"+i+"_act"]=null;ppatch(id,o)}};
+$("pq").oninput=drawPipe;$("prf").onclick=loadPipe;
+</script></body></html>
