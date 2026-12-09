@@ -81,11 +81,23 @@ const BASE="https://mjpykdnwgkxacpafkmct.supabase.co/rest/v1/";
 const URL_=BASE+"enquries", PURL=BASE+"sales_pipeline";
 const KEY="sb_publishable_aBpmJIhzUUMlxoTv8MKWuw_DFYgpL0N", PK="Enq No";
 const TYPE_KEY="Type of lead NBD Inco NBD Out NBD CRR CRR";
+
+const SOURCES=["Website","IndiaMart","Google","Tradmart","Social media","Reference"];
+const TERMS=["","Advance","Cash","30 Days","45 Days","60 Days","90 Days"];
+
 const F=[
- {k:"Name",l:"Name",r:1},{k:"Company Name",l:"Company Name"},{k:"Department",l:"Department"},
- {k:"Mobile",l:"Mobile",n:1,r:1},{k:"Email",l:"Email",t:"email"},{k:"Product Requirment",l:"Product Requirement"},
- {k:"Monthly Requirment",l:"Monthly Requirement",n:1},{k:"Industry",l:"Industry"},{k:"Payment Terms",l:"Payment Terms"},
- {k:"Source",l:"Source",d:"Website"},
+ {k:"Name",l:"Name",r:1},
+ {k:"Company Name",l:"Company Name"},
+ {k:"Address",l:"Address"},
+ {k:"Designation",l:"Designation"},
+ {k:"Mobile",l:"Mobile",n:1,r:1,t:"tel"},
+ {k:"Email",l:"Email",t:"email"},
+ {k:"Product Requirment",l:"Product Requirement"},
+ {k:"Monthly Requirment",l:"Monthly Requirement",n:1},
+ {k:"Industry",l:"Industry"},
+ {k:"Payment Terms",l:"Payment Terms",o:TERMS},
+ {k:"Source",l:"Source",o:SOURCES,d:"Website"},
+ // pipeline / dashboard ke liye zaroori fields
  {k:"Existing Client New Client",l:"Existing / New Client",o:["","Existing Client","New Client"]},
  {k:TYPE_KEY,l:"Type of Lead",o:["","NBD Incoming","NBD Outgoing","CRR","NBD CRR"]},
  {k:"Lead Assigned To",l:"Lead Assigned To"}];
@@ -135,6 +147,7 @@ document.querySelectorAll("nav a").forEach(a=>a.onclick=()=>{
 const drawForm=()=>$("ff").innerHTML=F.map(f=>fld(f,null)).join("");drawForm();
 $("save").onclick=async()=>{const m=$("fmsg");m.className="msg";const row=read($("ff"));
  if(!row.Name||!row.Mobile){m.className="msg err";m.textContent="Name and Mobile are required";return}
+ if(String(row.Mobile).length<10){m.className="msg err";m.textContent="Please enter a valid mobile number";return}
  try{const s=await sb("POST","",row);m.className="msg ok";
   const c=row["Existing Client New Client"],t=row[TYPE_KEY]||"",go=[];
   if(c=="New Client")go.push("New Client Sheet");
