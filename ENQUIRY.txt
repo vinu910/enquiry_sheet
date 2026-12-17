@@ -92,10 +92,10 @@ const F=[
  {k:"Designation",l:"Designation"},
  {k:"Mobile",l:"Mobile",n:1,r:1,t:"tel"},
  {k:"Email",l:"Email",t:"email"},
+ {k:"Industry",l:"Industry"},
  {k:"Product Requirment",l:"Product Requirement"},
  {k:"Monthly Requirment",l:"Monthly Requirement",n:1},
  {k:"Payment Terms",l:"Payment Terms",o:TERMS},
- {k:"Industry",l:"Industry"},
  {k:"Source",l:"Source",o:SOURCES,d:"Website"},
  // pipeline / dashboard ke liye zaroori fields
  {k:"Existing Client New Client",l:"Existing / New Client",o:["","Existing Client","New Client"]},
