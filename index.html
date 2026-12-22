@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Enquiry System</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 <style>
 :root{--p:#4a0e2e;--p2:#7a1f4d;--bg:#f6f3f5;--bd:#e4dce1;--mut:#7d6a74}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:#2a1a23}
@@ -19,6 +20,7 @@ button.s{background:#fff;color:var(--p);border:1px solid var(--bd)}button.d{back
 .tw{overflow:auto;max-height:65vh;border:1px solid var(--bd);border-radius:8px}
 .sc{display:flex;gap:8px;margin:4px 0 6px}.sc button{padding:5px 12px;font-size:13px}
 table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}th,td{padding:7px 10px;border-bottom:1px solid var(--bd);white-space:nowrap;text-align:left}
+td.wrap div{width:180px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}td{vertical-align:top}
 th{background:#f1eaee;position:sticky;top:0}.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px}.kpi small{color:var(--mut);display:block}.kpi b{font-size:24px;color:var(--p)}
@@ -42,7 +44,7 @@ button.a{padding:3px 9px;font-size:12px}button.x{background:none;border:0;color:
 <div id="rec" class="tab"><h2>Enquiry Records</h2>
  <div class="bar"><div style="flex:1"><label>Search</label><input id="q"></div>
  <div><label>Source</label><select id="src"></select></div>
- <button class="s" id="reload">Refresh</button><button class="s" id="csv">Export CSV</button></div>
+ <button class="s" id="reload">Refresh</button><button class="s" id="csv">Export CSV</button><button id="imp">Import CSV</button><input type="file" id="file" accept=".csv" hidden></div>
  <p id="cnt" style="color:var(--mut)"></p><div id="rmsg" class="msg"></div>
  <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div></div>
 
@@ -60,7 +62,8 @@ button.a{padding:3px 9px;font-size:12px}button.x{background:none;border:0;color:
 <div id="dash" class="tab"><h2>Dashboard</h2>
  <div class="kpis"><div class="kpi"><small>Total</small><b id="k1">-</b></div><div class="kpi"><small>This month</small><b id="k2">-</b></div>
  <div class="kpi"><small>Last 7 days</small><b id="k3">-</b></div><div class="kpi"><small>Monthly requirement</small><b id="k4">-</b></div>
- <div class="kpi"><small>Unassigned</small><b id="k5">-</b></div></div>
+ <div class="kpi"><small>Unassigned</small><b id="k5">-</b></div>
+ <div class="kpi"><small>Closure value</small><b id="k6">-</b></div><div class="kpi"><small>Closure margin</small><b id="k7">-</b></div></div>
  <div class="charts"><div class="card"><canvas id="c1"></canvas></div><div class="card"><canvas id="c2"></canvas></div>
  <div class="card"><canvas id="c3"></canvas></div><div class="card"><canvas id="c4"></canvas></div>
  <div class="card"><canvas id="c5"></canvas></div><div class="card"><canvas id="c6"></canvas></div></div></div>
@@ -90,17 +93,21 @@ const F=[
  {k:"Company Name",l:"Company Name"},
  {k:"Address",l:"Address"},
  {k:"Designation",l:"Designation"},
- {k:"Mobile",l:"Mobile",n:1,r:1,t:"tel"},
+ {k:"Mobile",l:"Mobile",r:1,t:"tel"},
  {k:"Email",l:"Email",t:"email"},
  {k:"Industry",l:"Industry"},
  {k:"Product Requirment",l:"Product Requirement"},
- {k:"Monthly Requirment",l:"Monthly Requirement",n:1},
+ {k:"Monthly Requirment",l:"Monthly Requirement"},
  {k:"Payment Terms",l:"Payment Terms",o:TERMS},
  {k:"Source",l:"Source",o:SOURCES,d:"Website"},
  // pipeline / dashboard ke liye zaroori fields
  {k:"Existing Client New Client",l:"Existing / New Client",o:["","Existing Client","New Client"]},
  {k:TYPE_KEY,l:"Type of Lead",o:["","NBD Incoming","NBD Outgoing","CRR","NBD CRR"]},
- {k:"Lead Assigned To",l:"Lead Assigned To"}];
+ {k:"Lead Assigned To",l:"Lead Assigned To"},
+ {k:"Lead Converted",l:"Lead Converted",o:["","Yes","No"]},
+ {k:"Actual Closer Values",l:"Actual Closer Values",n:1},
+ {k:"Actual Closer margin",l:"Actual Closer Margin",n:1}];
+const num=v=>parseFloat(String(v==null?"":v).replace(/,/g,""))||0;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
@@ -114,10 +121,20 @@ async function all(){let a=[],f=0;for(;;){const p=await sb("GET","?select=*&orde
 
 const fld=(f,v)=>{const val=v==null?(f.d||""):v;const lab=`<label>${f.l}${f.r?" *":""}</label>`;
  if(f.o){const opts=(!val||f.o.includes(val))?f.o:f.o.concat(val);
-  return `<div>${lab}<select data-k="${f.k}">${opts.map(o=>`<option ${o==val?"selected":""}>${o}</option>`).join("")}</select></div>`}
+  return `<div>${lab}<select data-k="${f.k}">${opts.map(o=>`<option ${o==val?"selected":""}>${esc(o)}</option>`).join("")}</select></div>`}
+ if(f.k=="Actual Closer margin")return `<div><label>Margin %</label><input data-pct type="number" min="0" step="any"></div><div><label>${f.l} (auto)</label><input data-k="${f.k}" value="${esc(val)}" readonly style="background:var(--bg)"></div>`;
  return `<div>${lab}<input data-k="${f.k}" type="${f.t||"text"}" value="${esc(val)}"></div>`};
+// margin = Actual Closer Values x Margin %
+const DEF_PCT="10"; // default margin %: yahan badlein
+const lastPct=()=>{try{return localStorage.getItem("pct")||DEF_PCT}catch(e){return DEF_PCT}};
+const boxes=root=>[root.querySelector('[data-k="Actual Closer Values"]'),root.querySelector("[data-pct]"),root.querySelector('[data-k="Actual Closer margin"]')];
+const setPct=root=>{const[v,p,m]=boxes(root);p.value=num(v.value)&&m.value!==""?+(num(m.value)/num(v.value)*100).toFixed(4):lastPct()};
+document.addEventListener("input",e=>{const t=e.target;if(!(t.matches("[data-pct]")||t.dataset.k=="Actual Closer Values"))return;
+ const root=t.closest("#ff,#mf"),[v,p,m]=boxes(root);
+ m.value=v.value.trim()&&p.value!==""?+(num(v.value)*num(p.value)/100).toFixed(2):"";
+ if(t==p)try{localStorage.setItem("pct",p.value)}catch(e){}});
 const read=root=>{const o={};root.querySelectorAll("[data-k]").forEach(e=>{const f=F.find(x=>x.k==e.dataset.k);let v=e.value.trim();
- if(f.n){v=v.replace(/\D/g,"");v=v===""?null:Number(v)}else if(v==="")v=null;o[f.k]=v});return o};
+ if(f.n){v=v.replace(/[^0-9.]/g,"");v=v===""?null:Number(v)}else if(v==="")v=null;o[f.k]=v});return o};
 const pd=s=>{if(!s)return null;s=String(s);let m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);if(m)return new Date(+m[3],m[2]-1,+m[1]);
  m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);const d=new Date(s);return isNaN(d)?null:d};
 const p2=n=>String(n).padStart(2,"0"),ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()),ym=d=>ymd(d).slice(0,7);
@@ -144,10 +161,10 @@ document.querySelectorAll("nav a").forEach(a=>a.onclick=()=>{
  if(a.dataset.t=="pipe"){psheet=a.dataset.s;loadPipe()}});
 
 // form
-const drawForm=()=>$("ff").innerHTML=F.map(f=>fld(f,null)).join("");drawForm();
+const drawForm=()=>{$("ff").innerHTML=F.map(f=>fld(f,null)).join("");setPct($("ff"))};drawForm();
 $("save").onclick=async()=>{const m=$("fmsg");m.className="msg";const row=read($("ff"));
  if(!row.Name||!row.Mobile){m.className="msg err";m.textContent="Name and Mobile are required";return}
- if(String(row.Mobile).length<10){m.className="msg err";m.textContent="Please enter a valid mobile number";return}
+ if(row.Mobile.replace(/\D/g,"").length<10){m.className="msg err";m.textContent="Please enter a valid mobile number";return}
  try{const s=await sb("POST","",row);m.className="msg ok";
   const c=row["Existing Client New Client"],t=row[TYPE_KEY]||"",go=[];
   if(c=="New Client")go.push("New Client Sheet");
@@ -165,12 +182,48 @@ async function loadRec(){try{rows=await all()}catch(e){$("rmsg").className="msg 
 const filt=()=>{const q=$("q").value.toLowerCase(),s=$("src").value;return rows.filter(r=>(!s||r.Source==s)&&(!q||Object.values(r).join(" ").toLowerCase().includes(q)))};
 function drawRec(){const l=filt();$("cnt").textContent=l.length+" of "+rows.length+" records";
  $("th").innerHTML="<tr><th>Actions</th>"+cols.map(c=>`<th>${esc(c.startsWith("Type of lead")?"Type of Lead":c)}</th>`).join("")+"</tr>";
- $("tb").innerHTML=l.map(r=>`<tr><td><button class="s" onclick="ed(${r[PK]})">Edit</button> <button class="d" onclick="rm(${r[PK]})">Delete</button></td>`+cols.map(c=>`<td>${esc(r[c])}</td>`).join("")+"</tr>").join("")}
-window.ed=id=>{const r=rows.find(x=>x[PK]===id);eid=id;$("mt").textContent="Edit Enquiry #"+id;$("mf").innerHTML=F.map(f=>fld(f,r[f.k])).join("");$("mmsg").className="msg";$("modal").classList.add("on")};
+ $("tb").innerHTML=l.map(r=>`<tr><td><button class="s" onclick="ed(${r[PK]})">Edit</button> <button class="d" onclick="rm(${r[PK]})">Delete</button></td>`+cols.map(c=>c=="Address"?`<td class="wrap"><div>${esc(r[c])}</div></td>`:`<td>${esc(r[c])}</td>`).join("")+"</tr>").join("")}
+window.ed=id=>{const r=rows.find(x=>x[PK]===id);eid=id;$("mt").textContent="Edit Enquiry #"+id;$("mf").innerHTML=F.map(f=>fld(f,r[f.k])).join("");setPct($("mf"));$("mmsg").className="msg";$("modal").classList.add("on")};
 window.rm=async id=>{if(!confirm("Delete enquiry #"+id+"? (Pipeline entries will be removed too)"))return;try{await sb("DELETE","?%22Enq%20No%22=eq."+id);loadRec()}catch(e){$("rmsg").className="msg err";$("rmsg").textContent=e.message}};
 $("upd").onclick=async()=>{try{await sb("PATCH","?%22Enq%20No%22=eq."+eid,read($("mf")));$("modal").classList.remove("on");loadRec()}catch(e){$("mmsg").className="msg err";$("mmsg").textContent=e.message}};
 $("cancel").onclick=()=>$("modal").classList.remove("on");
 $("q").oninput=drawRec;$("src").onchange=drawRec;$("reload").onclick=loadRec;$("csv").onclick=()=>dl("enquiries.csv",csvOf(filt(),cols));
+
+// CSV import: headings are matched ignoring spaces, line breaks and punctuation
+const norm=s=>String(s).toLowerCase().replace(/[^a-z]/g,"");
+const say=(c,t)=>{$("rmsg").className="msg "+c;$("rmsg").textContent=t};
+function toRows(csv){
+ const map={};cols.forEach(c=>map[norm(c)]=c);
+ const found=new Set();
+ const list=csv.data.map(line=>{const o={};cols.forEach(c=>o[c]=null);
+  Object.entries(line).forEach(([h,v])=>{const c=map[norm(h)];if(!c)return;found.add(c);v=String(v==null?"":v).trim();
+   if(c==PK)v=parseInt(v,10)||null;
+   else if(c=="Actual Closer Values"||c=="Actual Closer margin"){v=v.replace(/[^0-9.-]/g,"");v=v===""||isNaN(v)?null:Number(v)}
+   else if(c!="Date"&&v==="")v=null;
+   o[c]=v});
+  return o}).filter(o=>o.Name||o.Mobile||o["Company Name"]);
+ return{list,found}}
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=()=>{const file=$("file").files[0];if(!file)return;
+ Papa.parse(file,{skipEmptyLines:"greedy",complete:async raw=>{
+  $("file").value="";
+  // heading row may not be the first line
+  const at=raw.data.findIndex((r,i)=>i<30&&r.some(h=>norm(h)=="name")&&r.some(h=>norm(h)=="mobile"));
+  if(at<0){const m="Is file me Name aur Mobile wali heading line nahi mili. CSV (.csv) file hi chunein.";alert(m);return say("err",m)}
+  const head=raw.data[at];
+  const{list,found}=toRows({data:raw.data.slice(at+1).map(r=>Object.fromEntries(head.map((h,i)=>[h,r[i]]).filter(x=>norm(x[0]))))});
+  if(!found.has("Name")||!list.length){alert("Headings mili, par neeche koi data nahi mila.");return say("err","CSV me data khaali hai.")}
+  const missing=cols.filter(c=>!found.has(c));
+  if(!confirm(list.length+" records import karein?"+(missing.length?"\nYe columns CSV me nahi mile: "+missing.join(", "):"")+"\nSame Enq No wale records update ho jayenge."))return;
+  // numbered rows first, so blank Enq No rows get numbers after them
+  list.sort((a,b)=>(a[PK]==null)-(b[PK]==null));
+  let done=0;
+  try{for(;done<list.length;){const part=list.slice(done,done+200);
+    await call(URL_,"POST","",part,{Prefer:"resolution=merge-duplicates,return=minimal"});
+    done+=part.length;say("ok","Importing... "+done+" / "+list.length)}
+   say("ok",done+" records import ho gaye.")}
+  catch(e){const m=done+" records import hue, uske baad error: "+e.message;say("err",m);alert(m)}
+  loadRec()}})};
 
 // reports
 let data=[],out=[];
@@ -178,7 +231,7 @@ async function loadRep(){try{data=await all();runRep()}catch(e){$("sum").textCon
 function runRep(){const f=$("from").value,t=$("to").value,g=$("grp").value;
  const l=data.filter(r=>{if(!f&&!t)return true;const d=pd(r.Date);if(!d)return false;const s=ymd(d);return(!f||s>=f)&&(!t||s<=t)});
  const m={};l.forEach(r=>{let k;const d=pd(r.Date);if(g=="_m")k=d?ym(d):"(no date)";else if(g=="_d")k=d?ymd(d):"(no date)";else k=r[g]||"(blank)";
-  (m[k]=m[k]||{n:0,q:0}).n++;m[k].q+=Number(r["Monthly Requirment"])||0});
+  (m[k]=m[k]||{n:0,q:0}).n++;m[k].q+=num(r["Monthly Requirment"])});
  out=Object.entries(m).sort((a,b)=>g[0]=="_"?a[0].localeCompare(b[0]):b[1].n-a[1].n).map(([k,v])=>({Group:k,Enquiries:v.n,Percent:(v.n/(l.length||1)*100).toFixed(1)+"%",Requirement:v.q}));
  $("sum").textContent=l.length+" enquiries in selected period";
  $("rb").innerHTML=out.map(r=>`<tr><td>${esc(r.Group)}</td><td>${r.Enquiries}</td><td>${r.Percent}</td><td>${r.Requirement.toLocaleString("en-IN")}</td></tr>`).join("")}
@@ -193,8 +246,10 @@ async function loadDash(){let r;try{r=await all()}catch(e){alert(e.message);retu
  charts.forEach(c=>c.destroy());charts=[];const now=new Date(),wk=new Date(now-7*864e5);
  $("k1").textContent=r.length;$("k2").textContent=r.filter(x=>{const d=pd(x.Date);return d&&ym(d)==ym(now)}).length;
  $("k3").textContent=r.filter(x=>{const d=pd(x.Date);return d&&d>=wk}).length;
- $("k4").textContent=r.reduce((s,x)=>s+(Number(x["Monthly Requirment"])||0),0).toLocaleString("en-IN");
+ $("k4").textContent=r.reduce((s,x)=>s+(num(x["Monthly Requirment"])),0).toLocaleString("en-IN");
  $("k5").textContent=r.filter(x=>!x["Lead Assigned To"]).length;
+ $("k6").textContent=r.reduce((s,x)=>s+num(x["Actual Closer Values"]),0).toLocaleString("en-IN");
+ $("k7").textContent=r.reduce((s,x)=>s+num(x["Actual Closer margin"]),0).toLocaleString("en-IN");
  const mm={};r.forEach(x=>{const d=pd(x.Date);if(d)mm[ym(d)]=(mm[ym(d)]||0)+1});const mk=Object.keys(mm).sort().slice(-12);
  ch("c1","line","Enquiries per month",[mk,mk.map(k=>mm[k])]);ch("c2","doughnut","By source",cnt(r,"Source"));
  ch("c3","bar","By industry",cnt(r,"Industry"));ch("c4","bar","Lead assigned to",cnt(r,"Lead Assigned To"));
@@ -218,7 +273,7 @@ function drawPipe(){
  $("pth").innerHTML="<tr>"+["Enq No","Date","Name","Company","Mobile","Product","Client","Type","Lead Assigned To"].map(h=>`<th rowspan=2>${h}</th>`).join("")
   +cfg.stages.map(s=>`<th colspan=2>${s[0]}<br><small>${s[1]}</small></th>`).join("")+"</tr>"
   +'<tr class="s">'+cfg.stages.map(()=>"<th>Pln</th><th>Act</th>").join("")+"</tr>";
- const list=prow.filter(r=>r.sheet==psheet&&(!q||Object.values(r.enquries||{}).join(" ").toLowerCase().includes(q)));
+ const list=prow.filter(r=>r.sheet==psheet&&r.enquries&&(!q||Object.values(r.enquries||{}).join(" ").toLowerCase().includes(q)));
  let pend=0,delay=0,done=0;
  const cell=(r,i)=>{const p=r["s"+i+"_plan"],a=r["s"+i+"_act"],can=i==1||r["s"+(i-1)+"_act"];
   let cls="";if(a)cls=(p&&new Date(a)>new Date(p))?"plate":"pok";else if(p&&new Date(p)<now)cls="pbad";
